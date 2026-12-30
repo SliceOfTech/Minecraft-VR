@@ -1,0 +1,29 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - run: ./gradlew testDebugUnitTest --console=plain
+        working-directory: android
+
+  inside-the-game:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cmake libegl-dev libgles-dev libegl-mesa0 libgles2
+      - run: cmake -S android/app/src/test/cpp -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo && cmake --build build
+      - run: ctest --test-dir build --output-on-failure
