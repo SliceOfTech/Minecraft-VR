@@ -80,6 +80,8 @@ QuestCraft runs Minecraft Java with the Vivecraft mod, which knows VR. Here the 
 
 ## Problems
 
+- **Gradle sync fails in Android Studio**: open the folder `android/`, not the repository's main folder. If the error names a license, the NDK or
+  CMake, install them under Tools > SDK Manager > SDK Tools > Show Package Details: NDK (Side by side) `27.0.12077973` and CMake `3.22.1`.
 `adb logcat -s MinecraftVR` shows what the app, its helper and the part inside the game say.
 
 - **"The VR copy was not made"**: the message says why. "This version draws in another way" means that it cannot work with that version.
