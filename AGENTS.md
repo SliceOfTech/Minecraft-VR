@@ -7,3 +7,4 @@
 - Say plainly what has not run on a phone, and keep "What is tested" in README.md true.
 - Code that runs in the game must not log, wait or allocate for each draw call.
 - `Motion.kt`, `JoyConRadio.kt` and `Viewer.kt` come from OpenCardboardLink's Android client. Fix problems in both.
+- Android plugin 8.13.2 goes with Gradle 9.5.1. Gradle 9.6 breaks it, and Android Studio's sync of the C++ part fails with older plugins on Gradle 9. A build on the command line does not show the latter. OpenCardboardLink has no C++, so its versions do not fit here.
