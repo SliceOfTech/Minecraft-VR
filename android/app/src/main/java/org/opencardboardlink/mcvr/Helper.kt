@@ -48,7 +48,7 @@ object Helper {
     }
 
     private fun startGame() {
-        val value = Game.preload("${options.libraries}/libmcvr.so")
+        val value = Game.preload("${options.libraries}/${Apk.LIBRARIES[0]}")
         if (value == null) { report("Android put this app in a folder whose name is too long"); end(); return }
         sh("am force-stop ${Game.PACKAGE}")
         sh("setprop ${Game.PROPERTY} ${Options.quote(value)}")
@@ -147,16 +147,6 @@ object Helper {
                 }
             } finally { if (game === out) game = null }
         }
-    }
-
-    private fun uidOf(clientPort: Int): Int {
-        val local = String.format(":%04X", clientPort)
-        val remote = String.format(":%04X", PORT)
-        for (path in listOf("/proc/net/tcp", "/proc/net/tcp6")) for (line in File(path).readLines()) {
-            val f = line.trim().split(Regex("\\s+"))
-            if (f.size > 7 && f[1].endsWith(local) && f[2].endsWith(remote)) return f[7].toInt()
-        }
-        return -1
     }
 
     // Controllers

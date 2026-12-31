@@ -12,6 +12,7 @@
 #include <sys/socket.h>
 #include <thread>
 #include <unistd.h>
+#include "input_game.h"
 #include "platform.h"
 
 namespace {
@@ -69,16 +70,24 @@ void talk(const std::function<void(const std::string&)>& received) {
             send(fd, "G\n", 2, MSG_NOSIGNAL);
             connection = fd;
             logLine("Connected to the helper");
+            Injector injector;
             std::string text;
             char bytes[1024];
             ssize_t n;
             while ((n = recv(fd, bytes, sizeof bytes, 0)) > 0) {
                 text.append(bytes, n);
                 size_t end;
-                while ((end = text.find('\n')) != std::string::npos) { received(text.substr(0, end)); text.erase(0, end + 1); }
+                while ((end = text.find('\n')) != std::string::npos) {
+                    std::string line = text.substr(0, end);
+                    text.erase(0, end + 1);
+                    if (line == "I") injector.start();
+                    else if (line[0] == 'E' || line[0] == 'D') injector.line(line);
+                    else received(line);
+                }
                 if (text.size() > 4096) break;
             }
             connection = -1;
+            injector.stop();
             received("A"); // no controller points any more
             logLine("The helper is gone");
         }

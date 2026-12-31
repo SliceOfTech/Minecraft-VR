@@ -22,6 +22,9 @@ class Launch(private val context: Context) {
         private set
     var options: Options? = null
         private set
+    val copy = VrCopy(context)
+    /** Which game is installed: only a VR copy can be played without root. */
+    val installed = copy.installed()
 
     init { options = prepare() }
 
@@ -34,7 +37,11 @@ class Launch(private val context: Context) {
         }
         val app = info.applicationInfo
         val fit = Game.fit(info.versionName)
-        about = Game.explain(fit, info.versionName)
+        about = Game.explain(fit, info.versionName) + when (installed) {
+            VrCopy.State.COPY -> " It is your VR copy."
+            VrCopy.State.OLD_COPY -> " It is a VR copy from another version of this app. Make and install it again."
+            else -> ""
+        }
         val folder = app?.nativeLibraryDir
         val component = packages.getLaunchIntentForPackage(Game.PACKAGE)?.component?.flattenToString()
         problem = when {

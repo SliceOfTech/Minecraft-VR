@@ -55,11 +55,11 @@ class Pad(val path: String, val name: String, val kind: JoyCon?, internal val ke
         private val STANDARD = mapOf(304 to Key.A, 305 to Key.B, 307 to Key.X, 308 to Key.Y, 310 to Key.L1, 311 to Key.R1, 312 to Key.L2,
             313 to Key.R2, 314 to Key.SELECT, 315 to Key.START, 316 to Key.HOME, 317 to Key.L3, 318 to Key.R3, 158 to Key.SELECT,
             544 to Key.UP, 545 to Key.DOWN, 546 to Key.LEFT, 547 to Key.RIGHT)
-        private val NINTENDO_DRIVER = STANDARD + mapOf(304 to Key.B, 305 to Key.A, 309 to Key.RECENTER)
+        internal val NINTENDO_DRIVER = STANDARD + mapOf(304 to Key.B, 305 to Key.A, 309 to Key.RECENTER)
         // DualShock 4 and DualSense, with Sony's driver and with the generic one.
-        private val SONY = setOf(0x05c4, 0x09cc, 0x0ce6, 0x0df2)
+        internal val SONY = setOf(0x05c4, 0x09cc, 0x0ce6, 0x0df2)
         private val SONY_DRIVER = STANDARD + mapOf(307 to Key.Y, 308 to Key.X)
-        private val SONY_GENERIC = mapOf(304 to Key.X, 305 to Key.A, 306 to Key.B, 307 to Key.Y, 308 to Key.L1, 309 to Key.R1, 310 to Key.L2,
+        internal val SONY_GENERIC = mapOf(304 to Key.X, 305 to Key.A, 306 to Key.B, 307 to Key.Y, 308 to Key.L1, 309 to Key.R1, 310 to Key.L2,
             311 to Key.R2, 312 to Key.SELECT, 313 to Key.START, 314 to Key.L3, 315 to Key.R3, 316 to Key.HOME)
 
         /** Controllers in `getevent -pil` output, without their touchpads and motion sensors. */

@@ -251,6 +251,7 @@ void start(EGLDisplay display, EGLSurface surface) {
         newConfig = count != s.configMade;
         if (newConfig) used = config;
     }
+    if (!count) return; // opened without the VR app: an ordinary game
     if (s.ready && w == s.width && h == s.height && !newConfig) return;
     if (w <= h) { // still upright, as while the game opens
         if (s.ready) { s.ready = false; REAL(glBindFramebuffer)(GL_FRAMEBUFFER, 0); }

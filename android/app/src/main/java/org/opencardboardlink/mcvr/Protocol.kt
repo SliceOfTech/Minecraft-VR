@@ -1,5 +1,7 @@
 package org.opencardboardlink.mcvr
 
+import java.io.File
+
 /** The helper listens here, on this phone only. Also in platform_android.cpp. */
 const val PORT = 38918
 const val FROM_GAME = "G"
@@ -22,4 +24,15 @@ class Options(
         /** For a shell. */
         fun quote(text: String) = "'" + text.replace("'", "'\\''") + "'"
     }
+}
+
+/** The user ID of the app on this phone that has connected from [clientPort], or -1. */
+internal fun uidOf(clientPort: Int): Int {
+    val local = String.format(":%04X", clientPort)
+    val remote = String.format(":%04X", PORT)
+    for (path in listOf("/proc/net/tcp", "/proc/net/tcp6")) for (line in File(path).readLines()) {
+        val f = line.trim().split(Regex("\\s+"))
+        if (f.size > 7 && f[1].endsWith(local) && f[2].endsWith(remote)) return f[7].toInt()
+    }
+    return -1
 }

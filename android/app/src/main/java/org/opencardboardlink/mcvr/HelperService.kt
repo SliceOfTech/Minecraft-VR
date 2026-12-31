@@ -11,13 +11,14 @@ import java.io.PrintWriter
 import java.net.Socket
 
 /**
- * Starts the helper, and stays while the game runs: up to Android 11 only an app can give a Joy-Con the command that switches its
+ * Runs [Host] for a VR copy of the game, or else starts the helper as root. Stays while the game runs: up to Android 11 only an app can give a Joy-Con the command that switches its
  * motion on ([JoyConRadio]), and the game covers this one meanwhile.
  */
 class HelperService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private lateinit var radio: JoyConRadio
     private var worker: Thread? = null
+    private var host: Host? = null // main thread only
     private val check = object : Runnable { override fun run() { radio.check(); main.postDelayed(this, 1000) } }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -35,9 +36,12 @@ class HelperService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
         val arguments = intent?.getStringArrayExtra(ARGUMENTS)
         if (arguments == null) { stopSelf(); return START_NOT_STICKY }
+        host?.stop()
+        val host = if (intent.getBooleanExtra(ROOT, false)) null else Host(this, Options.parse(arguments), ::say)
+        this.host = host
         worker = Thread { // an earlier one ends when the new helper ends the old one
             val self = Thread.currentThread()
-            val problem = try { run(arguments) } catch (e: IOException) { "The helper could not start: ${e.message}" }
+            val problem = try { if (host != null) { host.run(); null } else run(arguments) } catch (e: IOException) { "VR could not start: ${e.message}" }
             if (problem != null) say(problem)
             main.post { if (worker === self) stopSelf() }
         }.apply { start() }
@@ -46,6 +50,7 @@ class HelperService : Service() {
 
     override fun onDestroy() {
         main.removeCallbacks(check)
+        host?.stop()
         radio.stop()
     }
 
@@ -104,12 +109,13 @@ class HelperService : Service() {
     companion object {
         private const val TAG = "MinecraftVR"
         private const val ARGUMENTS = "arguments"
+        private const val ROOT = "root"
         /** The last message, for the start screen. Main thread only. */
         var last: String? = null
             private set
 
-        fun start(context: Context, options: Options) {
-            context.startService(Intent(context, HelperService::class.java).putExtra(ARGUMENTS, options.arguments().toTypedArray()))
+        fun start(context: Context, options: Options, root: Boolean) {
+            context.startService(Intent(context, HelperService::class.java).putExtra(ARGUMENTS, options.arguments().toTypedArray()).putExtra(ROOT, root))
         }
     }
 }

@@ -1,5 +1,5 @@
 {
     /* Only what stands before the system's functions. Anything else could get mixed up with the game's own C++ library. */
-    global: gl*; egl*;
+    global: gl*; egl*; AInputQueue_getEvent;
     local: *;
 };

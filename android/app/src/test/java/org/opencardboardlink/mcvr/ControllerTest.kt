@@ -166,4 +166,37 @@ add device 1: $path
         val ray = lines.last { it.startsWith("Z RIGHT ") }.split(" ")
         assertEquals(0f, ray[3].toFloat(), 0.05f)
     }
+
+    /** Axes in the order of input_game.cpp. */
+    private fun axes(vararg set: Pair<Int, Float>) = "J 5 " + (0 until 12).joinToString(" ") { i -> "${set.toMap()[i] ?: 0f}" }
+
+    @Test fun padsWithoutRoot() {
+        // Android knows an Xbox controller by name: a trigger, and the right stick on Z and RZ.
+        val xbox = WindowPad("X", 0x045e, 0x028e, false)
+        assertEquals(setOf(Key.A), xbox.line("K 5 304 96 1")!!.keys)
+        assertNull(xbox.line("K 5 304 96 1"))
+        val state = xbox.line(axes(2 to 0.5f, 9 to 1f, 0 to 0.05f))!!
+        assertEquals(PadState(setOf(Key.A, Key.R2), 0f, 0f, 0.5f, 0f), state)
+        // One that it does not know: triggers on Z and RZ rest at -1, and the stick is on RX and RY.
+        val other = WindowPad("Y", 1, 1, false)
+        assertEquals(PadState(emptySet(), 0f, 0f, 0f, -0.8f), other.line(axes(2 to -1f, 3 to -1f, 5 to -0.8f)))
+        assertEquals(setOf(Key.L2), other.line(axes(2 to 1f, 3 to -1f))!!.keys)
+        // A DualSense with the generic driver: buttons in Sony's order, and the triggers on RX and RY.
+        val sony = WindowPad("Z", 0x054c, 0x0ce6, true)
+        assertEquals(setOf(Key.A), sony.line("K 5 305 97 1")!!.keys)
+        assertEquals(PadState(setOf(Key.A), 0f, 0f, 1f, 0f), sony.line(axes(2 to 1f, 4 to -1f, 5 to -1f)))
+        for (bad in listOf("", "K", "K 5 a b c", "J 5 1", axes(0 to Float.NaN))) assertNull(bad, sony.line(bad))
+    }
+
+    @Test fun joyConsWithoutRoot() {
+        val left = WindowPad("Joy-Con (L)", 0x057e, 0x2006, true)
+        assertEquals(setOf(Key.L2), left.line("K 5 319 0 1")!!.keys)
+        // Same directions as the reader of the kernel's events gives.
+        val pad = Pad.parse(block("/dev/input/event5", "Joy-Con (L)", "057e", "2006", "BTN_GAMEPAD", "")).single()
+        for ((axis, value) in listOf(16 to 1, 17 to 1, 16 to -1, 17 to -1)) {
+            val want = PadReader(pad).event(3, axis, value)!!
+            val got = WindowPad("Joy-Con (L)", 0x057e, 0x2006, true).line(axes(axis - 10 to value.toFloat()))!!
+            assertEquals(want.leftX, got.leftX, 0f); assertEquals(want.leftY, got.leftY, 0f)
+        }
+    }
 }

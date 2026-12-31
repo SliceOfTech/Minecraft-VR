@@ -15,13 +15,33 @@ Minecraft 1.19.2 and later.
 
 ## Loading
 
-`Helper.kt` runs as root. It sets Android's property `wrap.com.mojang.minecraftpe` to `LD_PRELOAD=…/libmcvr.so` and starts the game. Android
+### Without root (`Apk.kt`, `Elf.kt`, `VrCopy.kt`)
+
+The app copies the user's APK and changes three names in the list of libraries that `libminecraftpe.so` asks for. The new names are as
+long as the old ones, so nothing else in the file changes:
+
+| The game asks for | Now for | Which is |
+| --- | --- | --- |
+| `libGLESv2.so`, `libGLESv3.so` | `libGLESvr.so` | The VR, which asks for the real ones |
+| `libEGL.so` | `libEGv.so` | Empty. Asks for `libGLESvr.so` and the real one |
+| `libandroid.so` | `libandroiv.so` | The same |
+
+Android's linker looks for a function in the libraries that the game names before the ones that those name. So it finds ours
+first, and the rest of OpenGL behind it. The copy is signed with a key from Android's key store (signature scheme 1, which Android 6
+knows). The package name stays, as the game and its services depend on it, so the original has to be removed first.
+
+`HelperService` then runs `Host.kt`, which does the helper's work in the app: it waits for the game's side and gives it the settings.
+Until those come, the library passes everything on, so the copy opened by itself is the ordinary game.
+
+### With root
+
+`Helper.kt` runs as root. It sets Android's property `wrap.com.mojang.minecraftpe` to `LD_PRELOAD=…/libGLESvr.so` and starts the game. Android
 starts a process with such a property through a shell, and its linker puts the preloaded library before all others. The property is
 cleared once the game has started. A property holds 91 letters, which limits this to Android versions with short app folders (6 and 7).
 
 ## Two eyes (`hook.cpp`, `stereo.h`)
 
-`libmcvr.so` has functions with the names of OpenGL ES and EGL. Calls that do not come from `libminecraftpe.so` go straight on.
+`libGLESvr.so` has functions with the names of OpenGL ES and EGL. Calls that do not come from `libminecraftpe.so` go straight on.
 
 - The game draws into a texture in place of the screen, with both eyes side by side. `eglSwapBuffers` shows it through the lens correction.
 - Each draw call to the screen is done once for each eye. The shaders get their place from `WORLDVIEWPROJ`, or from `WORLDVIEW` and `PROJ`.
@@ -39,13 +59,21 @@ whatever the game's camera does. So the head has no delay, and the game's camera
 `Follower` steers the game's camera like a player with a stick. It learns the game's speed and dead zone. If the game does not turn
 for 0.7 seconds a menu must be open: it lets go, and tries again after the next button.
 
-## Controllers (`Helper.kt`, `Gamepads.kt`, `Mixer.kt`, `Motion.kt`)
+## Controllers (`Gamepads.kt`, `Mixer.kt`)
 
-The helper takes all controllers for itself and makes an Xbox 360 controller with `/dev/uinput`, the only one the game sees.
-Its right stick is `Follower`'s. Joy-Cons are read through their raw device, as in OpenCardboardLink, whose code this is. Up to Android 11
+`Mixer` makes one Xbox controller of all real ones. Its right stick is `Follower`'s.
+
+**Without root** (`input_game.cpp`, `WindowPad.kt`, `Host.kt`): only the window in front gets controller events. The library has the function
+`AInputQueue_getEvent`, with which the game asks for them. It keeps those of controllers and sends them to the app. What `Mixer` makes of them
+comes back and is put into the game's window with Android's hidden `InputManager.injectInputEvent`, which needs no permission for a
+process's own windows. These events carry a mark, so that they are not taken again, and the number of a real controller, so
+that the game finds it. Joy-Cons only have buttons here, and the stick as a D-pad.
+
+**With root** (`Helper.kt`, `Motion.kt`): the helper takes all controllers for itself and makes an Xbox 360 controller with `/dev/uinput`, the only one the game sees.
+Joy-Cons are read through their raw device, as in OpenCardboardLink, whose code this is. Up to Android 11
 only an app can send them the command that switches motion on, so `HelperService` stays connected and does that.
 
-The helper listens on `127.0.0.1:38918` and accepts only the user IDs of the game and of this app. Lines of text:
+The helper, or `Host` in its place, listens on `127.0.0.1:38918` and accepts only the user IDs of the game and of this app. Lines of text:
 
 | From, to | Line | Meaning |
 | --- | --- | --- |
@@ -55,6 +83,10 @@ The helper listens on `127.0.0.1:38918` and accepts only the user IDs of the gam
 | | `A yaw pitch`, `A` | The controller points there; it is gone |
 | | `C`, `B` | Point the controller ahead; a button was pressed |
 | game to helper | `L x y on` | The stick that aims, up is positive, and whether the game can be turned now |
+| only without root: to game | `I`, `D number` | Take the controllers' events; the number to give ours |
+| | `E type code value …` | Changes of the one controller, as Linux numbers them |
+| from game | `K device number key down` | A button: Linux's number and Android's |
+| | `J device` and 12 values | X Y Z RZ RX RY HAT_X HAT_Y LTRIGGER RTRIGGER GAS BRAKE |
 | helper to app | `V session`, `S text`, `Q` | Which helper this is; a message; the end |
 | | `H controller hex` | A command for a Joy-Con |
 

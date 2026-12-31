@@ -2,7 +2,7 @@
 
 - Read README.md and docs/HOW_IT_WORKS.md first.
 - Never add code, shaders, textures, sounds or other files of Minecraft, and never bypass its purchase check or sign-in.
-- Baseline: Android 6 (API 23), 32-bit ARM, Galaxy Note 4, rooted. targetSdk stays 23.
+- Baseline: Android 6 (API 23), 32-bit ARM, Galaxy Note 4. Without root comes first (the maintainer's wish); the way with root stays. targetSdk stays 23.
 - No emulator. The maintainer builds the APK in Android Studio. Run both sets of unit tests that README.md names.
 - Say plainly what has not run on a phone, and keep "What is tested" in README.md true.
 - Code that runs in the game must not log, wait or allocate for each draw call.

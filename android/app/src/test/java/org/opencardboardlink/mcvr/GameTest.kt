@@ -13,8 +13,8 @@ class GameTest {
 
     @Test fun preload() {
         assertTrue(Game.PROPERTY.length <= 31)
-        assertEquals("LD_PRELOAD=/data/app/org.opencardboardlink.mcvr-1/lib/arm/libmcvr.so", Game.preload("/data/app/org.opencardboardlink.mcvr-1/lib/arm/libmcvr.so"))
-        assertNull(Game.preload("/data/app/~~abcdefghijklmnopqrstuv==/org.opencardboardlink.mcvr-abcdefghijklmnopqrstuv==/lib/arm/libmcvr.so"))
+        assertEquals("LD_PRELOAD=/data/app/org.opencardboardlink.mcvr-1/lib/arm/libGLESvr.so", Game.preload("/data/app/org.opencardboardlink.mcvr-1/lib/arm/libGLESvr.so"))
+        assertNull(Game.preload("/data/app/~~abcdefghijklmnopqrstuv==/org.opencardboardlink.mcvr-abcdefghijklmnopqrstuv==/lib/arm/libGLESvr.so"))
         assertNull(Game.preload("/data/a b;reboot"))
     }
 
