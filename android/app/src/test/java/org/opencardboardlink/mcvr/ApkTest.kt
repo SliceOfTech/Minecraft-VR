@@ -114,4 +114,34 @@ class ApkTest {
     @Test fun base64AsJava() {
         for (n in 0..40) { val b = ByteArray(n) { (it * 37 - 5).toByte() }; assertEquals(java.util.Base64.getEncoder().encodeToString(b), base64(b)) }
     }
+
+    @Test fun installedGameIsChangedAndPutBack() {
+        val ours = folder.newFolder("ours")
+        for (name in Apk.LIBRARIES) File(ours, name).writeText(name)
+        val game = folder.newFolder("game")
+        val file = File(game, "libminecraftpe.so")
+        val before = library("libEGL.so", "libGLESv2.so", "libandroid.so")
+        file.writeBytes(before)
+        File(game, "libfmod.so").writeText("other")
+        val allowed = ArrayList<String>()
+        for (round in 0..1) { // the second as after a helper that was killed
+            InPlace.put(game, ours) { allowed += it.name }
+            assertEquals(listOf("libEGv.so", "libGLESvr.so", "libandroiv.so"), Elf(file.readBytes()).needed)
+            assertArrayEquals(before, InPlace.original(game).readBytes())
+        }
+        assertEquals(4, allowed.toSet().size)
+        // Stopped between the two renames.
+        file.delete()
+        InPlace.restore(game)
+        assertArrayEquals(before, file.readBytes())
+        assertEquals(setOf("libminecraftpe.so", "libfmod.so"), game.list()!!.toSet())
+        // One that does not fit stays as it is, and so does a VR copy.
+        for (other in listOf(library("libc.so"), library("libGLESvr.so"))) {
+            file.writeBytes(other)
+            try { InPlace.put(game, ours) {}; fail() } catch (e: IOException) {}
+            InPlace.restore(game)
+            assertArrayEquals(other, file.readBytes())
+        }
+        assertEquals(2, game.list()!!.size)
+    }
 }

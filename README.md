@@ -4,14 +4,14 @@ Plays an old version of Minecraft Bedrock (Pocket Edition) in a phone headset su
 tracking, and Joy-Cons or an ordinary gamepad. It is made for a Galaxy Note 4 with Android 6, **with or without root**.
 
 This repository has no part of Minecraft. The app uses **your own copy**. Without root, it makes a second APK from it on your phone,
-with the VR added. With root, it adds the VR while the game runs. The game's own code, sign-in and purchase check are not changed. Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.
+with the VR added. With root, it exchanges one library file of the installed game while you play, and puts it back after. The game's own code, sign-in and purchase check are not changed. Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.
 
 > **State: it has not run with Minecraft or on a phone yet.** The drawing was tested on a PC with a stand-in for the game, and the
 > aiming and controllers with unit tests. See [what is tested](#what-is-tested).
 
 ## What you need
 
-- A phone with Android 6 (7 to 9 may work without root, 7 with it) and a 32-bit ARM version of Minecraft (`armeabi-v7a`).
+- A phone with Android 6 (7 to 9 may work too) and a 32-bit ARM version of Minecraft (`armeabi-v7a`).
 - Minecraft **0.12.1 to 1.18.12**, bought by you. Controllers came with 0.12.1. From 1.18.30 on, the game draws in another way.
   For a Note 4, start with **1.1.5**: it is lighter than later ones and has the simpler way of drawing.
 - Joy-Cons (a pair), or any gamepad that Android knows: Xbox, DualShock 4, DualSense, Pro Controller and others.
@@ -53,7 +53,7 @@ The start screen leads through this:
 
 ### With root
 
-Leave the installed game as it is and press **With root: start the original in VR**. Only this way can Joy-Cons point: Android gives
+Keep the installed game and press **With root: start the original in VR**. Only this way can Joy-Cons point: Android gives
 their motion to nobody else.
 
 | | Joy-Cons | Gamepad |
@@ -82,7 +82,7 @@ QuestCraft runs Minecraft Java with the Vivecraft mod, which knows VR. Here the 
 
 - **Gradle sync fails in Android Studio**: open the folder `android/`, not the repository's main folder. If the error names a license, the NDK or
   CMake, install them under Tools > SDK Manager > SDK Tools > Show Package Details: NDK (Side by side) `27.0.12077973` and CMake `3.22.1`.
-`adb logcat -s MinecraftVR` shows what the app, its helper and the part inside the game say.
+After a start with root, **Share the log of the last start** in the app gives what Android said about it. `adb logcat -s MinecraftVR` shows what the app, its helper and the part inside the game say.
 
 - **"The VR copy was not made"**: the message says why. "This version draws in another way" means that it cannot work with that version.
 - **"VR did not start in it"**: Android did not load the library. The log of `adb logcat | grep -i -E "linker|minecraftpe|avc"` tells why.

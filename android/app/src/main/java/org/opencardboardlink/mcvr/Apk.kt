@@ -29,8 +29,7 @@ object Apk {
             if (library.size !in 1..LARGEST_LIBRARY) throw IOException("the game's library is too large")
             val game = ByteArray(library.size.toInt()).also { bytes -> zip.getInputStream(library).use { DataInputStream(it).readFully(bytes) } }
             val elf = Elf(game)
-            val found = elf.rename(NAMES)
-            if (if (again) LIBRARIES[0] !in elf.needed else found.none { it.startsWith("libGLES") } || "libEGL.so" !in found) throw IOException("this version draws in another way")
+            if (!again) change(elf) else if (LIBRARIES[0] !in elf.needed) throw IOException("this VR copy is damaged")
             val sums = LinkedHashMap<String, String>()
             FileOutputStream(to).use { file ->
                 val out = Writer(file)
@@ -53,6 +52,12 @@ object Apk {
                 out.finish()
             }
         }
+    }
+
+    /** Has the game's library ask for ours. */
+    fun change(game: Elf) {
+        val found = game.rename(NAMES)
+        if (found.none { it.startsWith("libGLES") } || "libEGL.so" !in found) throw IOException("this version draws in another way")
     }
 
     private val OURS = LIBRARIES.map { "lib/armeabi-v7a/$it" }.toSet()

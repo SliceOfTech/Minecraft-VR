@@ -35,9 +35,13 @@ Until those come, the library passes everything on, so the copy opened by itself
 
 ### With root
 
-`Helper.kt` runs as root. It sets Android's property `wrap.com.mojang.minecraftpe` to `LD_PRELOAD=…/libGLESvr.so` and starts the game. Android
-starts a process with such a property through a shell, and its linker puts the preloaded library before all others. The property is
-cleared once the game has started. A property holds 91 letters, which limits this to Android versions with short app folders (6 and 7).
+`Helper.kt` runs as root. While the game is played, it exchanges the installed `libminecraftpe.so` for one with the same three changed names, and
+puts our libraries beside it (`InPlace.kt`). The game's own file waits there as `libminecraftpe.so.original`, and is put back once the game has
+ended. The APK is not touched, so its signature stays Mojang's. If the helper is killed, the exchanged file stays until the next
+start with root. The game opened from its own icon is then still the ordinary one.
+
+Before, this was done with `LD_PRELOAD` and Android's `wrap.` property. On a Galaxy Note 4 (SM-N910T, 6.0.1) Samsung's system calls
+`setregid` in every process started that way, which an app may not do, and the game died before any of its code ran.
 
 ## Two eyes (`hook.cpp`, `stereo.h`)
 
@@ -89,6 +93,7 @@ The helper, or `Host` in its place, listens on `127.0.0.1:38918` and accepts onl
 | | `J device` and 12 values | X Y Z RZ RX RY HAT_X HAT_Y LTRIGGER RTRIGGER GAS BRAKE |
 | helper to app | `V session`, `S text`, `Q` | Which helper this is; a message; the end |
 | | `H controller hex` | A command for a Joy-Con |
+| | `L`, `L text` | A new log of the start; a line of it |
 
 ## What to check first on a phone
 

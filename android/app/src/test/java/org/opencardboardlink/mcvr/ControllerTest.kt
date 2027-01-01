@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ControllerTest {
     private fun options(snap: Int = 45, swing: Boolean = true, left: Boolean = false) =
-        Options("1", "a/b", 1, 2, "/lib", snap, swing, left, listOf("fov=40"))
+        Options("1", "a/b", 1, 2, "/lib", "/game", snap, swing, left, listOf("fov=40"))
 
     private fun block(path: String, name: String, vendor: String, product: String, buttons: String, axes: String) = """
 add device 1: $path

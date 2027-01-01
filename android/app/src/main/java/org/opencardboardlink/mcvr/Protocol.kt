@@ -11,15 +11,17 @@ const val FROM_APP = "A"
 class Options(
               /** Tells this helper from one that is still ending. */
               val session: String, val component: String, val gameUid: Int, val appUid: Int, val libraries: String,
+              /** Where the installed game's own libraries are. */
+              val gameLibraries: String,
               /** Degrees of one turn with the stick, or 0 to turn smoothly. */
               val snap: Int, val swing: Boolean, val leftHanded: Boolean,
               /** Passed on to the game's process, each "name=value". */
               val settings: List<String>) {
-    fun arguments() = listOf(session, component, "$gameUid", "$appUid", libraries, "$snap", "$swing", "$leftHanded") + settings
+    fun arguments() = listOf(session, component, "$gameUid", "$appUid", libraries, gameLibraries, "$snap", "$swing", "$leftHanded") + settings
 
     companion object {
         fun parse(arguments: Array<String>) = Options(arguments[0], arguments[1], arguments[2].toInt(), arguments[3].toInt(), arguments[4],
-            arguments[5].toInt(), arguments[6].toBoolean(), arguments[7].toBoolean(), arguments.drop(8))
+            arguments[5], arguments[6].toInt(), arguments[7].toBoolean(), arguments[8].toBoolean(), arguments.drop(9))
 
         /** For a shell. */
         fun quote(text: String) = "'" + text.replace("'", "'\\''") + "'"

@@ -39,7 +39,6 @@ object Helper {
         for (i in 0 until 30) { if (app != null) break; Thread.sleep(100) }
         val pad = Native.createPad(Pad.OWN)
         if (pad < 0) { report("Could not make a controller for the game (error ${-pad})"); end() }
-        Runtime.getRuntime().addShutdownHook(Thread { sh("setprop ${Game.PROPERTY} \"\"") })
         Thread { while (!ending) { attempt("Looking for controllers") { scan() }; Thread.sleep(2000) } }.start()
         Thread { play(pad) }.start()
         startGame()
@@ -47,12 +46,20 @@ object Helper {
         end()
     }
 
+    private val folder get() = File(options.gameLibraries)
+
+    private fun allow(file: File) {
+        try {
+            Os.chown(file.path, Process.SYSTEM_UID, Process.SYSTEM_UID)
+            Os.chmod(file.path, 493) // rwxr-xr-x
+        } catch (e: ErrnoException) { throw IOException("$file: $e") }
+        sh("restorecon ${Options.quote(file.path)}")
+    }
+
     private fun startGame() {
-        val value = Game.preload("${options.libraries}/${Apk.LIBRARIES[0]}")
-        if (value == null) { report("Android put this app in a folder whose name is too long"); end(); return }
         sh("am force-stop ${Game.PACKAGE}")
-        sh("setprop ${Game.PROPERTY} ${Options.quote(value)}")
-        if (sh("getprop ${Game.PROPERTY}").trim() != value) { report("Android refused the setting that adds VR"); end() }
+        try { InPlace.put(folder, File(options.libraries), ::allow) }
+        catch (e: IOException) { report("VR could not be added to the game: ${e.message}"); end() }
         val result = sh("am start -n ${Options.quote(options.component)}")
         if ("Error" in result) { report(result.lines().first { "Error" in it }); end() }
     }
@@ -62,19 +69,23 @@ object Helper {
         val from = SystemClock.elapsedRealtime()
         var seen = false
         var told = false
-        var cleared = false
         var missing = 0
+        var connected = false
         while (!ending) {
             Thread.sleep(1000)
-            val runs = File("/proc").listFiles().orEmpty().any {
-                it.name.toIntOrNull() != null && try { File(it, "cmdline").readText().substringBefore('\u0000') == Game.PACKAGE } catch (e: IOException) { false }
+            // By its user, as a process that Android starts through a shell may have another name.
+            val runs = game != null || File("/proc").listFiles().orEmpty().any {
+                it.name.toIntOrNull() != null && try { Os.stat(it.path).st_uid == options.gameUid } catch (e: ErrnoException) { false }
             }
             val waited = SystemClock.elapsedRealtime() - from
             if (runs) { seen = true; missing = 0 } else missing++
-            // Android has read the setting by now. The next ordinary start of the game must be without VR.
-            if (!cleared && (game != null || waited > 25_000)) { cleared = true; sh("setprop ${Game.PROPERTY} \"\"") }
-            if (game == null && waited > 40_000 && !told) { told = true; report("The game runs, but VR did not start in it. See the guide's section on problems") }
-            if (seen && missing >= 3 || !seen && waited > 30_000) { if (!seen) report("The game did not start"); return }
+            if (game != null) connected = true
+            if (!connected && waited > 40_000 && !told) { told = true; saveLog(); report("The game runs, but VR did not start in it. See the guide's section on problems") }
+            if (seen && missing >= 3 || !seen && waited > 30_000) {
+                saveLog()
+                if (!seen) report("The game did not start") else if (!connected) report("The game stopped before VR came on. Press Share the log")
+                return
+            }
         }
     }
 
@@ -88,11 +99,18 @@ object Helper {
 
     private fun end() {
         ending = true
-        sh("setprop ${Game.PROPERTY} \"\"")
+        sh("am force-stop ${Game.PACKAGE}") // it has ended or not started. Its library is exchanged now
+        attempt("Putting the game's own library back") { InPlace.restore(folder) }
         val readers = synchronized(open) { open.values.toList() }
         readers.forEach { it.join(800) } // Joy-Cons go back to what Android understands
         app?.println("Q")
         exitProcess(0)
+    }
+
+    /** Gives the app what Android has logged about the start. */
+    private fun saveLog() = attempt("Reading the log") {
+        val lines = StartLog.of(sh("logcat -d -v time -t 5000").lines())
+        app?.let { out -> out.println("L"); lines.forEach { out.println("L $it") } }
     }
 
     private fun report(text: String) { println(text); app?.println("S $text") }

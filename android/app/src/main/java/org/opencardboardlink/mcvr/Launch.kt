@@ -51,7 +51,7 @@ class Launch(private val context: Context) {
             else -> null
         }
         if (problem != null) { if (problem != about) about += " $problem"; return null }
-        return Options("${SystemClock.elapsedRealtimeNanos()}", component!!, app!!.uid, context.applicationInfo.uid, context.applicationInfo.nativeLibraryDir,
+        return Options("${SystemClock.elapsedRealtimeNanos()}", component!!, app!!.uid, context.applicationInfo.uid, context.applicationInfo.nativeLibraryDir, folder!!,
             settings.getInt("snap", 45), settings.getBoolean("swing", true), settings.getBoolean("leftHanded", false), values())
     }
 

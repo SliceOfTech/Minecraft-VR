@@ -32,7 +32,7 @@ class VrCopy(private val context: Context) {
     fun installed(): State {
         val app = try { context.packageManager.getApplicationInfo(Game.PACKAGE, 0) } catch (e: PackageManager.NameNotFoundException) { return State.NONE }
         val theirs = File(app.nativeLibraryDir, Apk.LIBRARIES[0])
-        if (!theirs.exists()) return State.ORIGINAL
+        if (!theirs.exists() || InPlace.original(File(app.nativeLibraryDir)).exists()) return State.ORIGINAL // the second while played with root
         val current = Apk.LIBRARIES.all { val file = File(app.nativeLibraryDir, it); file.length() == ours(it).length() && file.readBytes().contentEquals(ours(it).readBytes()) }
         return if (current) State.COPY else State.OLD_COPY
     }

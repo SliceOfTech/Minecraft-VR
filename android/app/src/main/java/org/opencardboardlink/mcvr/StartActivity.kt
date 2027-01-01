@@ -112,6 +112,13 @@ class StartActivity : Activity() {
         text("Minecraft VR", 26f)
         text(launch.about)
         HelperService.last?.let { text("Last message: $it", 14f) }
+        val log = HelperService.logFile(this)
+        if (log.exists()) column.addView(Button(this).apply {
+            text = "Share the log of the last start"
+            setOnClickListener {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, log.readText().takeLast(80_000)), "Share the log"))
+            }
+        })
         fun button(title: String, on: Boolean = true, press: () -> Unit) =
             column.addView(Button(this).apply { text = title; isEnabled = on && making == null; setOnClickListener { press() } })
         fun start(root: Boolean) {

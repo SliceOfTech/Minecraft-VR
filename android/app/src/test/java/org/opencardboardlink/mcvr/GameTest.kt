@@ -11,15 +11,8 @@ class GameTest {
         for (odd in listOf(null, "", "beta", "99999999999.1.1")) assertEquals(Game.Fit.UNKNOWN, Game.fit(odd))
     }
 
-    @Test fun preload() {
-        assertTrue(Game.PROPERTY.length <= 31)
-        assertEquals("LD_PRELOAD=/data/app/org.opencardboardlink.mcvr-1/lib/arm/libGLESvr.so", Game.preload("/data/app/org.opencardboardlink.mcvr-1/lib/arm/libGLESvr.so"))
-        assertNull(Game.preload("/data/app/~~abcdefghijklmnopqrstuv==/org.opencardboardlink.mcvr-abcdefghijklmnopqrstuv==/lib/arm/libGLESvr.so"))
-        assertNull(Game.preload("/data/a b;reboot"))
-    }
-
     @Test fun optionsSurviveTheShell() {
-        val before = Options("9", "com.x/.It's", 10001, 10002, "/lib", 0, false, true, listOf("fov=40.0", "k1=0.2"))
+        val before = Options("9", "com.x/.It's", 10001, 10002, "/lib", "/game", 0, false, true, listOf("fov=40.0", "k1=0.2"))
         val after = Options.parse(before.arguments().toTypedArray())
         assertEquals(before.arguments(), after.arguments())
         assertEquals("'com.x/.It'\\''s'", Options.quote(before.component))
@@ -32,5 +25,12 @@ class GameTest {
         assertEquals(0.032f, values.getValue("lensHeight"), 1e-4f)
         assertEquals(0.2205f, values.getValue("k1"), 1e-4f)
         assertEquals(40f, values.getValue("fov"), 0f)
+    }
+
+    @Test fun logOfTheStart() {
+        val kept = listOf("12-31 18:43:28.606 I/MinecraftVR(  611): VR is on", "12-31 18:43:28.606 F/libc    (12611): Fatal signal 11 (SIGSEGV)",
+            "12-31 18:43:28.606 I/ActivityManager( 900): Process com.mojang.minecraftpe (pid 5) has died", "12-31 18:43:28.606 E/linker  (1): x")
+        val other = listOf("12-31 18:43:28.606 I/ActivityManager( 900): Start com.bank", "12-31 18:43:28.606 D/Mail(1): minecraftpe", "", "--------- beginning of main")
+        assertEquals(kept, StartLog.of(other + kept))
     }
 }

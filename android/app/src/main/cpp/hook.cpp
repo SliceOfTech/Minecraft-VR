@@ -1,4 +1,4 @@
-// Runs inside the game's own process, loaded before the game with LD_PRELOAD. The game's calls to OpenGL ES come here first.
+// Runs inside the game's own process, which finds it before the system's libraries. The game's calls to OpenGL ES come here first.
 // Each draw call to the screen is done twice, once for each eye, with changed matrices. The game's code is not changed.
 //
 // All state belongs to the thread that draws the game. Calls from other libraries, such as Android's own, go straight on.

@@ -24,7 +24,7 @@ class HelperService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
-        radio = JoyConRadio(this) { Log.i(TAG, "${it.title} is connected") }
+        radio = JoyConRadio(applicationContext) { Log.i(TAG, "${it.title} is connected") }
         val open = PendingIntent.getActivity(this, 0, Intent(this, StartActivity::class.java), 0)
         @Suppress("DEPRECATION")
         val note = Notification.Builder(this).setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(getString(R.string.app_name))
@@ -59,7 +59,7 @@ class HelperService : Service() {
         val command = "CLASSPATH=${Options.quote(packageCodePath)} app_process /system/bin ${Helper::class.java.name} " +
             arguments.joinToString(" ") { Options.quote(it) } + " 2>&1"
         val process = ProcessBuilder("su", "-c", command).redirectErrorStream(true).start()
-        process.outputStream.close()
+        // Its input stays open: some versions of su end when it closes.
         val said = StringBuilder()
         val reader = Thread {
             try { process.inputStream.bufferedReader().forEachLine { Log.i(TAG, it); if (said.length < 500) said.append(it).append(' ') } } catch (e: IOException) { Log.i(TAG, "$e") }
@@ -77,6 +77,8 @@ class HelperService : Service() {
                 it.getInputStream().bufferedReader().forEachLine { line ->
                     when {
                         line.startsWith("H ") -> main.post { radio.send(line) }
+                        line == "L" -> logFile().writeText("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, ${Build.DISPLAY}, started with root\n")
+                        line.startsWith("L ") -> logFile().appendText(line.drop(2) + "\n")
                         line.startsWith("S ") -> say(line.drop(2))
                     }
                 }
@@ -101,6 +103,8 @@ class HelperService : Service() {
         return null
     }
 
+    private fun logFile() = logFile(this)
+
     private fun say(text: String) {
         Log.i(TAG, text)
         main.post { last = text; Toast.makeText(this, text, Toast.LENGTH_LONG).show() }
@@ -113,6 +117,9 @@ class HelperService : Service() {
         /** The last message, for the start screen. Main thread only. */
         var last: String? = null
             private set
+
+        /** What Android logged about the last start with root. */
+        fun logFile(context: Context) = java.io.File(context.filesDir, "start.log")
 
         fun start(context: Context, options: Options, root: Boolean) {
             context.startService(Intent(context, HelperService::class.java).putExtra(ARGUMENTS, options.arguments().toTypedArray()).putExtra(ROOT, root))
