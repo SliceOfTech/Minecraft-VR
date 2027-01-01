@@ -200,6 +200,7 @@ static void following(float speed, float dead, float power, int delay) {
     directionOf(pilot.head(), headYaw, headPitch);
     NEAR(wrap(yaw - headYaw), 0.3f, 0.03f);
     NEAR(pitch, 0.2f, 0.03f);
+    NEAR(pilot.ahead(), -0.3f, 0.03f); // the head is to the left of the hand
 }
 
 int main() {

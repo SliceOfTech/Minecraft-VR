@@ -74,7 +74,7 @@ add device 1: $path
         told.clear()
         assertEquals(1f, mixer.mix(1000).rightX, 0f) // a menu gets the stick as it is
         assertTrue(told.isEmpty())
-        mixer.aim("L 0.5 0.25 1", 1000)
+        mixer.aim("L 0.5 0.25 1 0", 1000)
         assertEquals(0.5f, mixer.mix(1010).rightX, 0f)
         assertEquals(-0.25f, mixer.mix(1020).rightY, 0f)
         assertTrue(told.isEmpty()) // it was held since the menu
@@ -83,14 +83,14 @@ add device 1: $path
         assertEquals(1, told.count { it.startsWith("T") })
         assertEquals(-Math.PI / 4, told.first { it.startsWith("T") }.drop(2).toDouble(), 1e-4)
         assertEquals(-1f, mixer.mix(1400).rightX, 0f) // the game's side is silent
-        mixer.aim("L nan 0 1", 1500); mixer.aim("L 9 0", 1500)
+        mixer.aim("L nan 0 1 0", 1500); mixer.aim("L 9 0 0", 1500)
         assertEquals(-1f, mixer.mix(1510).rightX, 0f)
     }
 
     @Test fun swingHitsOnce() {
         val told = ArrayList<String>()
         val mixer = Mixer(options(), {}, told::add)
-        fun hits(at: Long): Boolean { mixer.aim("L 0 0 1", at); return Key.R2 in mixer.mix(at).keys }
+        fun hits(at: Long): Boolean { mixer.aim("L 0 0 1 0", at); return Key.R2 in mixer.mix(at).keys }
         var t = 1000L
         var pitch = 0f
         fun move(by: Float) { t += 15; pitch += by; mixer.motion("Z RIGHT 0.1 $pitch 0", t) }
@@ -198,5 +198,19 @@ add device 1: $path
             val got = WindowPad("Joy-Con (L)", 0x057e, 0x2006, true).line(axes(axis - 10 to value.toFloat()))!!
             assertEquals(want.leftX, got.leftX, 0f); assertEquals(want.leftY, got.leftY, 0f)
         }
+    }
+
+    @Test fun walksWhereTheUserLooks() {
+        val mixer = Mixer(options(), {}) {}
+        mixer.pad("a", PadState(leftY = -1f)) // forward
+        fun walk(ahead: Double, on: Int = 1) = mixer.apply { aim("L 0 0 $on $ahead", 1000) }.mix(1000).let { it.leftX to it.leftY }
+        fun near(x: Float, y: Float, got: Pair<Float, Float>) { assertEquals(x, got.first, 0.001f); assertEquals(y, got.second, 0.001f) }
+        near(0f, -1f, walk(0.0))
+        near(-1f, 0f, walk(-Math.PI / 2)) // the hand points right of the head, so ahead is to the game's left
+        near(1f, 0f, walk(Math.PI / 2))
+        near(0f, 1f, walk(Math.PI))
+        near(0f, -1f, walk(1.0, on = 0)) // menus
+        mixer.pad("a", PadState(leftX = 1f))
+        near(0f, 1f, walk(Math.PI / 2)) // to the user's right is behind the game
     }
 }

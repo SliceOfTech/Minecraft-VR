@@ -90,7 +90,7 @@ The helper, or `Host` in its place, listens on `127.0.0.1:38918` and accepts onl
 | | `T angle` | Turn the user, in radians, to the right |
 | | `A yaw pitch`, `A` | The controller points there; it is gone |
 | | `C`, `B` | Point the controller ahead; a button was pressed |
-| game to helper | `L x y on` | The stick that aims, up is positive, and whether the game can be turned now |
+| game to helper | `L x y on ahead` | The stick that aims, up is positive, whether the game can be turned now, and how far to the right of the game's view the user looks: walking is turned by that |
 | only without root: to game | `I`, `D number` | Take the controllers' events; the number to give ours |
 | | `E type code value …` | Changes of the one controller, as Linux numbers them |
 | from game | `K device number key down` | A button: Linux's number and Android's |

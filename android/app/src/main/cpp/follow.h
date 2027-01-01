@@ -154,6 +154,9 @@ public:
     Mat4 head() const { return headNow; }   // from the user's view to the game's world
     Mat4 panel() const { return orientation(panelYaw, panelPitch); }
 
+    /** How far to the right of the game's camera the user looks. The game walks where its camera looks, the user wants to walk ahead. */
+    float ahead() const { return aheadNow; }
+
     /** Turns the user in the game. */
     void turn(float angle) { offset = wrap(offset + angle); }
     /** The controller points where the user looks. */
@@ -172,6 +175,7 @@ public:
         away = world ? 0 : away + seconds;
         headNow = rotationY(-offset) * headPose;
         if (recenterHand) { handOffset = wrap(headYaw - handYaw); recenterHand = false; }
+        aheadNow = wrap(offset + headYaw - gameYaw);
         bool byHand = handAim && hasHand;
         float aimYaw = wrap(offset + (byHand ? handYaw + handOffset : headYaw)), aimPitch = byHand ? handPitch : headPitch;
         follower.update(seconds, gameYaw, gamePitch, aimYaw, aimPitch, world);
@@ -186,6 +190,6 @@ public:
 private:
     static constexpr float REACH = 0.6f;
     Mat4 headNow;
-    float offset = 0, lastGame = 0, away = 1, handYaw = 0, handPitch = 0, handOffset = 0, panelYaw = 0, panelPitch = 0;
+    float aheadNow = 0, offset = 0, lastGame = 0, away = 1, handYaw = 0, handPitch = 0, handOffset = 0, panelYaw = 0, panelPitch = 0;
     bool hasHand = false, recenterHand = false;
 };

@@ -14,6 +14,7 @@ class Mixer(private val options: Options, private val leave: () -> Unit, private
     private var aimX = 0f
     private var aimY = 0f
     private var aiming = false
+    private var ahead = 0f // of the user, to the right of where the game looks
     private var aimedAt = 0L
     private var turned = false
     private var last = 0L
@@ -60,10 +61,14 @@ class Mixer(private val options: Options, private val leave: () -> Unit, private
         tell("A $yaw $pitch")
     }
 
-    /** A line "L x y on" of the game's side: the stick with which the game would aim right. Up is positive. */
+    /**
+     * A line "L x y on ahead" of the game's side: the stick with which the game would aim right, up is positive, and how far to the
+     * right of the game's view the user looks.
+     */
     fun aim(line: String, now: Long) {
         val parts = line.split(" ")
-        if (parts.size != 4) return
+        if (parts.size != 5) return
+        ahead = parts[4].toFloatOrNull()?.takeIf { it.isFinite() } ?: return
         aimX = parts[1].toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(-1f, 1f) ?: return
         aimY = parts[2].toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(-1f, 1f) ?: return
         aiming = parts[3] == "1"
@@ -78,7 +83,13 @@ class Mixer(private val options: Options, private val leave: () -> Unit, private
         fun most(axis: (PadState) -> Float) = pads.values.map(axis).maxByOrNull { abs(it) } ?: 0f
         var rightX = most { it.rightX }
         var rightY = most { it.rightY }
+        var leftX = most { it.leftX }
+        var leftY = most { it.leftY }
         if (aiming && now - aimedAt < SILENCE) {
+            // The game walks where it looks, which is where the hand points. The user wants to walk where the head looks.
+            val right = leftX * cos(ahead) - leftY * sin(ahead)
+            leftY = (leftY * cos(ahead) + leftX * sin(ahead)).coerceIn(-1f, 1f)
+            leftX = right.coerceIn(-1f, 1f)
             if (options.snap == 0) { if (abs(rightX) > 0.15f) tell("T ${rightX * SMOOTH * seconds}") }
             else if (abs(rightX) > 0.7f) { if (!turned) { turned = true; tell("T ${sign(rightX) * Math.toRadians(options.snap.toDouble()).toFloat()}") } }
             else if (abs(rightX) < 0.4f) turned = false
@@ -88,7 +99,7 @@ class Mixer(private val options: Options, private val leave: () -> Unit, private
         } else turned = abs(rightX) > 0.4f // not a turn when the menu closes
         keys -= Key.HOME
         keys -= Key.RECENTER
-        return PadState(keys, most { it.leftX }, most { it.leftY }, rightX, rightY)
+        return PadState(keys, leftX, leftY, rightX, rightY)
     }
 
 

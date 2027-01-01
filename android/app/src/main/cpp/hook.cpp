@@ -463,7 +463,7 @@ void nextPicture() {
     auto& f = pilot->follower;
     if (f.active() || f.x != oldX || f.y != oldY || f.active() != before) { // also a sign of life while it aims
         char line[64];
-        snprintf(line, sizeof line, "L %.3f %.3f %d", f.x, f.y, f.active());
+        snprintf(line, sizeof line, "L %.3f %.3f %d %.3f", f.x, f.y, f.active(), pilot->ahead());
         sendLine(line);
     }
     s.eyesMade = false;

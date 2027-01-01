@@ -62,7 +62,7 @@ their motion to nobody else.
 | Break, attack | ZR; with root, also swing the right Joy-Con | right trigger |
 | Place, use | ZL | left trigger |
 | Hotbar | L and R | shoulder buttons |
-| Walk | left stick (without root in 8 directions, at full speed) | left stick |
+| Walk, where you look | left stick (without root in 8 directions, at full speed) | left stick |
 | Turn | right stick, in steps of 45 degrees or smoothly | the same |
 | Jump, and others | A, B, X, Y as in the game's controller settings | the same |
 | Pause | + | Start |
