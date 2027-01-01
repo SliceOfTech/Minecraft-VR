@@ -19,7 +19,17 @@ class HelperService : Service() {
     private lateinit var radio: JoyConRadio
     private var worker: Thread? = null
     private var host: Host? = null // main thread only
-    private val check = object : Runnable { override fun run() { radio.check(); main.postDelayed(this, 1000) } }
+    private var alone = 0 // seconds with one Joy-Con of the pair
+    private val check = object : Runnable { override fun run() { radio.check(); pair(); main.postDelayed(this, 1000) } }
+
+    /** Half of the buttons are on each, and a missing one looks like a fault of the game. Says so once each time. */
+    private fun pair() {
+        val present = radio.present()
+        val one = (present - JoyCon.PRO).singleOrNull()
+        alone = if (one == null) 0 else alone + 1
+        if (alone == 8) say(if (one == JoyCon.LEFT) "Only the left Joy-Con is connected. A and B are on the right one: press a button on it"
+            else "Only the right Joy-Con is connected. The stick for walking is on the left one: press a button on it")
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 

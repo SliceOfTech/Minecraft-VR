@@ -6,7 +6,7 @@ tracking, and Joy-Cons or an ordinary gamepad. It is made for a Galaxy Note 4 wi
 This repository has no part of Minecraft. The app uses **your own copy**. Without root, it makes a second APK from it on your phone,
 with the VR added. With root, it exchanges one library file of the installed game while you play, and puts it back after. The game's own code, sign-in and purchase check are not changed. Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.
 
-> **State: it starts with Minecraft on a phone, but has not shown a right picture there yet.** The drawing was tested on a PC with a stand-in for the game, and the
+> **State: on one phone Minecraft's menu is shown with the controller working, with root. A world was not tried yet.** The drawing was tested on a PC with a stand-in for the game, and the
 > aiming and controllers with unit tests. See [what is tested](#what-is-tested).
 
 ## What you need
@@ -89,6 +89,8 @@ After a start with root, **Share the log of the last start** in the app gives wh
 - **Two pictures, but the head does nothing**: look for `Head tracking with` in the log.
 - **`World not found` while you are in a world**: this version's shaders are different. Please report the version and that line.
 - **You look one way and the crosshair stays**: press any button. After a menu, aiming starts with the next press.
+- **The stick moves the menu but A does nothing**: only the left Joy-Con is connected. Press a button on the right one. If it does not come back,
+  connect it in Android's Bluetooth settings. The app says so too.
 - **Slow**: lower Sharpness, and Minecraft's render distance. Everything is drawn twice.
 - **Controllers do nothing without root**: look for `Controllers without root` in the log. This version of the game may read them in another way.
 - Starting Minecraft from its own icon is always without VR.
@@ -102,7 +104,7 @@ After a start with root, **Share the log of the last start** in the app gives wh
 | Making the VR copy: the changed library names, signature and alignment | Unit tests, Android's own `apksigner` and `zipalign`, and a library made with the NDK. Not with Minecraft's APK |
 | Finding our library first in a VR copy | Tested on a PC, whose linker looks in the same order as Android's |
 | Reading Joy-Cons and gamepads, buttons, swing | Unit tests. The Joy-Con code comes from OpenCardboardLink, where it works on a Note 4 |
-| Starting with root | On a Galaxy Note 4 (6.0.1) with Minecraft 1.1.5.1: the library loads, head tracking starts and the game runs. Its picture was black; the fix for that was **not tried on a phone** |
+| Starting with root | On a Galaxy Note 4 (6.0.1) with Minecraft 1.1.5.1: the library loads, head tracking starts and the game runs. The menu is shown, at about 60 pictures a second. A world was not tried |
 | The picture in Minecraft, other versions of it, speed, sensors, installing the copy, the key, controllers with and without root | **Not tried on a phone** |
 
 Unit tests: `./gradlew testDebugUnitTest` in `android/`, and in `android/app/src/test/cpp/`:

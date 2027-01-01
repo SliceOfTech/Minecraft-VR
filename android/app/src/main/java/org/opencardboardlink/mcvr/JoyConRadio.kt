@@ -53,6 +53,9 @@ class JoyConRadio(private val context: Context, private val found: (JoyCon) -> U
         }
     }
 
+    /** The Joy-Cons that Android is connected to now. */
+    fun present(): Set<JoyCon> { var kinds = emptySet<JoyCon>(); attempt { kinds = devices().map { it.second }.toSet() }; return kinds }
+
     private fun devices(): List<Pair<BluetoothDevice, JoyCon>> =
         profile?.connectedDevices.orEmpty().mapNotNull { device -> JoyCon.named(device.name)?.let { device to it } }
 
