@@ -10,6 +10,8 @@
 #include "math3d.h"
 #ifdef BY_NAME
 #include "by_name.h"
+#else
+static void loadTable() {}
 #endif
 
 void readScreen(int, int, void*);
@@ -79,6 +81,7 @@ __attribute__((visibility("default"))) int play(int version, const char* folder)
     EGLSurface surface = eglCreatePbufferSurface(display, config, size);
     EGLContext context = eglCreateContext(display, config, EGL_NO_CONTEXT, kind);
     if (!count || !eglMakeCurrent(display, surface, surface, context)) { puts("No context"); return 1; }
+    loadTable();
     printf("%s\n", glGetString(GL_VERSION));
 
     // Minecraft's two ways: one matrix, or a view and a projection apart as for the world's chunks since 1.2.

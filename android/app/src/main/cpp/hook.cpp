@@ -74,6 +74,10 @@ void* realEgl(const char* name) {
 #define REAL(name) ([]{ static auto f = reinterpret_cast<decltype(&name)>(realGl(#name)); return f; }())
 #define REAL_EGL(name) ([]{ static auto f = reinterpret_cast<decltype(&name)>(realEgl(#name)); return f; }())
 
+struct Named { const char* name; void* function; };
+constexpr int OUR_COUNT = 22;
+extern const Named OURS[OUR_COUNT]; // at the end
+
 struct Box { GLint x = 0, y = 0, w = 0, h = 0; };
 
 struct Program {
@@ -466,9 +470,10 @@ void nextPicture() {
     static float logged = 0;
     s.stats.pictures++;
     if ((logged += seconds) > 10) {
-        logLine("%.1f pictures a second. In each: %d world, %d flat, %d without matrix, %d elsewhere, %d guessed. World %s, aiming %s",
-                s.stats.pictures / logged, s.stats.world / s.stats.pictures, s.stats.flat / s.stats.pictures,
-                s.stats.plain / s.stats.pictures, s.stats.elsewhere / s.stats.pictures, s.stats.unsplit / s.stats.pictures,
+        float n = s.stats.pictures;
+        logLine("%.1f pictures a second. In each: %.1f world, %.1f flat, %.1f without matrix, %.1f elsewhere, %.1f guessed. World %s, aiming %s",
+                s.stats.pictures / logged, s.stats.world / n, s.stats.flat / n,
+                s.stats.plain / n, s.stats.elsewhere / n, s.stats.unsplit / n,
                 s.camera.hasWorld() ? "found" : "not found", f.active() ? "on" : "off");
         s.stats = {};
         logged = 0;
@@ -477,10 +482,13 @@ void nextPicture() {
 
 } // namespace
 
+namespace { void takePointers(); }
+
 HOOK EGLBoolean eglSwapBuffers(EGLDisplay display, EGLSurface surface) {
     if (!FROM_GAME) return REAL_EGL(eglSwapBuffers)(display, surface);
     static bool started = false;
     if (!started) { started = true; startPlatform(received); }
+    takePointers();
     if (!mine()) {
         if (s.ready) return REAL_EGL(eglSwapBuffers)(display, surface); // another thread of the game
         start(display, surface); // this picture is still a plain one
@@ -634,14 +642,81 @@ HOOK void glDrawElementsInstanced(GLenum mode, GLsizei count, GLenum type, const
 HOOK __eglMustCastToProperFunctionPointerType eglGetProcAddress(const char* name) {
     auto real = REAL_EGL(eglGetProcAddress)(name);
     if (!FROM_GAME || !name || !real) return real;
-    static const struct { const char* name; void* function; } ours[] = {
-#define OURS(f) {#f, reinterpret_cast<void*>(&f)}
-        OURS(eglSwapBuffers), OURS(eglDestroyContext), OURS(glBindFramebuffer), OURS(glDeleteFramebuffers), OURS(glViewport),
-        OURS(glScissor), OURS(glEnable), OURS(glDisable), OURS(glIsEnabled), OURS(glGetIntegerv), OURS(glClear),
-        OURS(glDiscardFramebufferEXT), OURS(glInvalidateFramebuffer), OURS(glUseProgram), OURS(glLinkProgram), OURS(glDeleteProgram),
-        OURS(glUniformMatrix4fv), OURS(glDrawArrays), OURS(glDrawElements), OURS(glDrawRangeElements), OURS(glDrawArraysInstanced),
-        OURS(glDrawElementsInstanced),
-    };
-    for (auto& o : ours) if (!strcmp(name, o.name)) return reinterpret_cast<__eglMustCastToProperFunctionPointerType>(o.function);
+    for (auto& o : OURS) if (!strcmp(name, o.name)) return reinterpret_cast<__eglMustCastToProperFunctionPointerType>(o.function);
     return real;
 }
+
+namespace {
+
+#define NAMED(f) {#f, reinterpret_cast<void*>(&f)}
+const Named OURS[OUR_COUNT] = {
+    NAMED(eglSwapBuffers), NAMED(eglDestroyContext), NAMED(glBindFramebuffer), NAMED(glDeleteFramebuffers), NAMED(glViewport),
+    NAMED(glScissor), NAMED(glEnable), NAMED(glDisable), NAMED(glIsEnabled), NAMED(glGetIntegerv), NAMED(glClear),
+    NAMED(glDiscardFramebufferEXT), NAMED(glInvalidateFramebuffer), NAMED(glUseProgram), NAMED(glLinkProgram), NAMED(glDeleteProgram),
+    NAMED(glUniformMatrix4fv), NAMED(glDrawArrays), NAMED(glDrawElements), NAMED(glDrawRangeElements), NAMED(glDrawArraysInstanced),
+    NAMED(glDrawElementsInstanced),
+};
+
+/**
+ * Minecraft 1.1.5 looks OpenGL's functions up with dlsym, which finds the system's, and keeps them in variables. This finds those
+ * variables by what is in them, and puts ours there. Called at each picture, as the game looks them up again for a new context.
+ */
+void takePointers() {
+    struct Real { uintptr_t system; void* ours; };
+    static std::vector<Real> reals;
+    static std::vector<std::pair<uintptr_t*, Real>> taken;
+    static int searches = 0, wait = 0;
+    for (auto& [at, real] : taken) if (*at == real.system) *at = reinterpret_cast<uintptr_t>(real.ours);
+    if (!taken.empty() || searches >= 20 || wait-- > 0) return;
+    searches++;
+    wait = 30;
+    if (reals.empty()) {
+        for (auto& o : OURS) {
+            bool egl = o.name[0] == 'e';
+            auto add = [&](void* system) {
+                auto address = reinterpret_cast<uintptr_t>(system);
+                if (!address || system == o.function) return;
+                for (auto& r : reals) if (r.system == address) return;
+                reals.push_back({address, o.function});
+            };
+            add(egl ? realEgl(o.name) : realGl(o.name));
+            // The system has some of them in several libraries, and the game gets the one that was loaded first.
+            add(dlsym(RTLD_DEFAULT, o.name));
+#ifdef __ANDROID__
+            for (const char* name : {"libGLESv1_CM.so", "libGLESv3.so"})
+                if (void* library = egl ? nullptr : dlopen(name, RTLD_NOW | RTLD_LOCAL)) add(dlsym(library, o.name));
+#endif
+            add(reinterpret_cast<void*>(REAL_EGL(eglGetProcAddress)(o.name)));
+        }
+        std::sort(reals.begin(), reals.end(), [](const Real& a, const Real& b) { return a.system < b.system; });
+    }
+    if (reals.empty()) return;
+    // The game's variables: what of its library can be written, without the part that is closed after loading.
+    struct Parts { uintptr_t low = 0, high = 0, closedLow = 0, closedHigh = 0; };
+    std::vector<Parts> parts;
+    dl_iterate_phdr([](dl_phdr_info* info, size_t, void* out) {
+        if (!info->dlpi_name || !strstr(info->dlpi_name, gameLibrary())) return 0;
+        Parts closed;
+        for (int i = 0; i < info->dlpi_phnum; i++) if (info->dlpi_phdr[i].p_type == PT_GNU_RELRO) {
+            closed.closedLow = info->dlpi_addr + info->dlpi_phdr[i].p_vaddr;
+            closed.closedHigh = (closed.closedLow + info->dlpi_phdr[i].p_memsz + 4095) & ~(uintptr_t) 4095;
+        }
+        for (int i = 0; i < info->dlpi_phnum; i++) {
+            auto& p = info->dlpi_phdr[i];
+            if (p.p_type != PT_LOAD || !(p.p_flags & PF_W)) continue;
+            closed.low = info->dlpi_addr + p.p_vaddr;
+            closed.high = closed.low + p.p_memsz;
+            static_cast<std::vector<Parts>*>(out)->push_back(closed);
+        }
+        return 1;
+    }, &parts);
+    for (auto& part : parts) for (uintptr_t a = (part.low + sizeof a - 1) & ~(sizeof a - 1); a + sizeof a <= part.high; a += sizeof a) {
+        if (a >= part.closedLow && a < part.closedHigh) { a = part.closedHigh - sizeof a; continue; }
+        auto at = reinterpret_cast<uintptr_t*>(a);
+        if (*at < reals.front().system || *at > reals.back().system) continue;
+        for (auto& r : reals) if (*at == r.system) { taken.push_back({at, r}); *at = reinterpret_cast<uintptr_t>(r.ours); break; }
+    }
+    if (!taken.empty()) logLine("The game keeps %d of OpenGL's functions in variables. They are ours now", (int) taken.size());
+}
+
+} // namespace
