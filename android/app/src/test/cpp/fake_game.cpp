@@ -8,6 +8,9 @@
 #include <string>
 #include <vector>
 #include "math3d.h"
+#ifdef BY_NAME
+#include "by_name.h"
+#endif
 
 void readScreen(int, int, void*);
 

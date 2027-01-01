@@ -42,4 +42,15 @@ if(EGL_LIBRARY AND GLES_LIBRARY)
     add_test(NAME picture_patched COMMAND load_start $<TARGET_FILE:patchedgame> 3 ${CMAKE_CURRENT_BINARY_DIR}/patched)
     set_tests_properties(picture_patched PROPERTIES ENVIRONMENT
         "MCVR_GAME=libpatchedgame.so;EGL_PLATFORM=surfaceless;LIBGL_ALWAYS_SOFTWARE=1;MESA_GLES_VERSION_OVERRIDE=3.0")
+
+    # As Minecraft 1.1.5: it names only EGL, behind which ours is, and asks that for the functions of OpenGL.
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/stub.cpp "")
+    add_library(EGv SHARED ${CMAKE_CURRENT_BINARY_DIR}/stub.cpp)
+    target_link_libraries(EGv PRIVATE -Wl,--no-as-needed GLESvr ${EGL_LIBRARY})
+    add_library(namedgame SHARED fake_game.cpp)
+    target_compile_definitions(namedgame PRIVATE BY_NAME)
+    target_link_libraries(namedgame PRIVATE -Wl,--no-as-needed readscreen EGv)
+    add_test(NAME picture_by_name COMMAND load_start $<TARGET_FILE:namedgame> 3 ${CMAKE_CURRENT_BINARY_DIR}/named)
+    set_tests_properties(picture_by_name PROPERTIES ENVIRONMENT
+        "MCVR_GAME=libnamedgame.so;EGL_PLATFORM=surfaceless;LIBGL_ALWAYS_SOFTWARE=1;MESA_GLES_VERSION_OVERRIDE=3.0")
 endif()

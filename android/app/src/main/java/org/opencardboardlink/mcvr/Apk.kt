@@ -56,8 +56,9 @@ object Apk {
 
     /** Has the game's library ask for ours. */
     fun change(game: Elf) {
-        val found = game.rename(NAMES)
-        if (found.none { it.startsWith("libGLES") } || "libEGL.so" !in found) throw IOException("this version draws in another way")
+        // Some versions do not name OpenGL, such as 1.1.5: they ask EGL for its functions.
+        if ("libEGL.so" !in game.needed) throw IOException("this version draws in another way. It asks for " + game.needed.joinToString())
+        game.rename(NAMES)
     }
 
     private val OURS = LIBRARIES.map { "lib/armeabi-v7a/$it" }.toSet()

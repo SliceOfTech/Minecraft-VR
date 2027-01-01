@@ -44,6 +44,13 @@ class ApkTest {
         assertEquals(3, bytes.indices.count { bytes[it] != before[it] }) // L, 2 and d
     }
 
+    @Test fun minecraft115() {
+        // What its library asks for, as read on a Galaxy Note 4.
+        val elf = Elf(library("libfmod.so", "liblog.so", "libandroid.so", "libEGL.so", "libOpenSLES.so", "libm.so", "libdl.so", "libc.so"))
+        Apk.change(elf)
+        assertEquals(listOf("libfmod.so", "liblog.so", "libandroiv.so", "libEGv.so", "libOpenSLES.so", "libm.so", "libdl.so", "libc.so"), elf.needed)
+    }
+
     @Test fun damagedLibrariesAreRefused() {
         fun refused(bytes: ByteArray) = try { Elf(bytes).rename(Apk.NAMES); false } catch (e: IOException) { true }
         assertTrue(refused(ByteArray(10)))

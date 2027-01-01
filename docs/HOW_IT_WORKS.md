@@ -26,6 +26,8 @@ long as the old ones, so nothing else in the file changes:
 | `libEGL.so` | `libEGv.so` | Empty. Asks for `libGLESvr.so` and the real one |
 | `libandroid.so` | `libandroiv.so` | The same |
 
+Minecraft 1.1.5 does not name OpenGL ES at all. It asks `eglGetProcAddress` for each function, which is ours too and gives it ours.
+
 Android's linker looks for a function in the libraries that the game names before the ones that those name. So it finds ours
 first, and the rest of OpenGL behind it. The copy is signed with a key from Android's key store (signature scheme 1, which Android 6
 knows). The package name stays, as the game and its services depend on it, so the original has to be removed first.
