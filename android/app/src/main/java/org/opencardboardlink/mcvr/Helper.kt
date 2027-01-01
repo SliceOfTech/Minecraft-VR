@@ -303,7 +303,7 @@ object Helper {
                     told = true
                     // The kernel's device is silent from now on, so what was held there would stay held.
                     synchronized(open) { ordinary[device.kind] }?.let { update(it, PadState()) }
-                    report("${device.kind.title} is ready to aim")
+                    report("${device.kind.title} is ready to aim" + if (link.calibrated) "" else ". Lay it down for a few seconds first")
                 }
                 if (Os.poll(poll, 50) != 0) link.read(bytes, Os.read(fd, bytes, 0, bytes.size), SystemClock.elapsedRealtimeNanos(), ::line)
             }

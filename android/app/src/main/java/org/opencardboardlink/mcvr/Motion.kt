@@ -56,7 +56,11 @@ class MotionRay(private val name: String) {
     private val mean = DoubleArray(3)
     private val spread = DoubleArray(3)
     private val bias = DoubleArray(3) // what the gyroscope reports at rest
+    private val table = DoubleArray(3) // the same, as last seen while it lay still
+    private var rested = false // it has lain still
     private var calm = 0.0 // seconds without movement
+    private var held = 0.0 // seconds in a hand that does not turn it
+    private val latest = DoubleArray(3) // rotation
 
     private var pending = 0.0 // seconds since the last smoothing
     private var speed = 0.0
@@ -77,6 +81,7 @@ class MotionRay(private val name: String) {
         age += seconds
         pending += seconds
         val still = rest(gx, gy, gz, pull, seconds)
+        latest[0] = gx; latest[1] = gy; latest[2] = gz
         var rx = if (still) 0.0 else gx - bias[0]
         var ry = if (still) 0.0 else gy - bias[1]
         var rz = if (still) 0.0 else gz - bias[2]
@@ -95,6 +100,17 @@ class MotionRay(private val name: String) {
             rz += (ax * uy - ay * ux) * gain
         }
         turn(rx, ry, rz, seconds)
+    }
+
+    /**
+     * Samples of the last [seconds] were lost, and the next one is this rotation in rad/s. A hand turns on much as before for a
+     * moment, but nothing is known about the middle of a longer gap.
+     */
+    fun bridge(gx: Double, gy: Double, gz: Double, seconds: Double) {
+        if (!ready || seconds <= 0) return
+        pending += seconds
+        val known = min(seconds, BRIDGE)
+        turn((latest[0] + gx) / 2 - bias[0], (latest[1] + gy) / 2 - bias[1], (latest[2] + gz) / 2 - bias[2], known)
     }
 
     private fun level(ax: Double, ay: Double, az: Double) {
@@ -125,21 +141,37 @@ class MotionRay(private val name: String) {
         w /= length; x /= length; y /= length; z /= length
     }
 
-    /** Whether the controller lies still. Then the gyroscope's error is what it reports, and is learned. */
+    /**
+     * Whether the controller lies still. Then the gyroscope's error is what it reports, and is learned. In a hand that holds it
+     * calmly, the average is nearly that error too. As it may also be slow aiming, that is learned slowly, and after the
+     * controller has lain still only a little around what was seen then.
+     */
     private fun rest(gx: Double, gy: Double, gz: Double, pull: Double, seconds: Double): Boolean {
         val part = 1 - exp(-seconds / 0.3)
         var steady = abs(pull - 1) < 0.1
+        var gentle = steady
+        val most = if (rested) MAX_BIAS else MAX_FIRST_BIAS
         for (i in 0..2) {
             val rate = if (i == 0) gx else if (i == 1) gy else gz
             val off = rate - mean[i]
+            val usual = if (rested) table[i] else 0.0
             mean[i] += off * part
             spread[i] += (off * off - spread[i]) * part
-            if (spread[i] > STEADY * STEADY || abs(off) > 4 * STEADY || abs(mean[i]) > MAX_BIAS) steady = false
+            if (spread[i] > STEADY * STEADY || abs(off) > 4 * STEADY || abs(mean[i] - usual) > most) steady = false
+            if (spread[i] > GENTLE * GENTLE || abs(off) > 4 * GENTLE || abs(mean[i] - usual) > MAX_BIAS) gentle = false
         }
         calm = if (steady) calm + seconds else 0.0
-        if (calm < 1) return false
+        held = if (gentle) held + seconds else 0.0
+        if (calm < 1) {
+            if (held > 1.5) for (i in 0..2) {
+                bias[i] += (mean[i] - bias[i]) * (1 - exp(-seconds / 6))
+                if (rested) bias[i] = bias[i].coerceIn(table[i] - WANDER, table[i] + WANDER)
+            }
+            return false
+        }
         val learned = 1 - exp(-seconds)
-        for (i in 0..2) bias[i] += (mean[i] - bias[i]) * learned
+        for (i in 0..2) { bias[i] += (mean[i] - bias[i]) * learned; table[i] = bias[i] }
+        if (calm > 3) rested = true
         return true
     }
 
@@ -171,7 +203,11 @@ class MotionRay(private val name: String) {
 
     private companion object {
         const val STEADY = 0.01 // rad/s, about half a degree per second
+        const val GENTLE = 0.035 // rad/s, as a calm hand trembles
         const val MAX_BIAS = 0.09 // rad/s: more than that is slow movement
+        const val MAX_FIRST_BIAS = 0.26 // rad/s: a controller whose zero point could not be read may be that far off
+        const val WANDER = 0.01 // rad/s, as it warms up
+        const val BRIDGE = 0.12 // seconds
         const val INTERVAL = 0.012 // seconds: every report of a Joy-Con, every second one of a Pro Controller
         const val SLOWEST = 1.5 // Hz
         const val QUICKER = 8.0 // Hz per rad/s
@@ -306,36 +342,62 @@ class JoyConButtons(private val kind: JoyCon) {
 }
 
 /**
- * Spreads reports evenly in time. They carry no usable time and Bluetooth delivers them in bursts, so this follows
- * their average rate. On a connection that loses most reports, each one stands for all the time since the one before.
+ * Tells how much time each report covers, like ReportClock of the PC client. The controller measures at a steady rate, but
+ * Bluetooth delays reports, delivers them in bursts and loses some. So when a report arrives says nothing about how long
+ * its samples are: only the average rate does, and the controller's own counter tells how many were lost.
  */
-class ReportPace {
-    private var last = 0L
-    private var due = 0.0 // seconds after [last] at which this report was expected, or how early it came
-    private var interval = 0.015
-    private var before = 0.0 // seconds between the last two reports
+class ReportPace(private var period: Double = 0.015) {
+    private var last = 0L // nanoseconds, as are the other times
+    private var time = 0L // when this report was probably made, plus the shortest delay
+    private var timer = 0
+    private val first = IntArray(9) // steps of the counter, to find the usual one
+    private var firsts = 0
+    private var ticks = 0.0 // the counter's steps for one report, or 0 as long as that is unknown
+    private var since = 0L
+    private var counted = 0
 
-    /** Seconds that this report covers. [now] is in nanoseconds. 0 after a pause, as what happened in it is unknown. */
-    fun next(now: Long): Double {
-        val passed = (now - last) / 1e9
-        val first = last == 0L
+    /** Seconds that the samples of the last report cover together. */
+    val covered get() = period
+    /** Seconds before it from which reports were lost. */
+    var lost = 0.0
+        private set
+
+    /** A report has arrived, with the number of its counter from 0 to 255. */
+    fun next(count: Int, now: Long) {
+        val passed = now - last
+        val steps = (count - timer) and 0xff
+        lost = 0.0
+        if (last == 0L || passed < 0 || passed > PAUSE) { time = now; since = now; counted = 0 }
+        else {
+            val length = period * 1e9
+            var missing = 0
+            if (ticks <= 0) {
+                first[firsts++] = steps
+                if (firsts == first.size) { ticks = first.sorted()[firsts / 2].toDouble(); firsts = 0 }
+            } else {
+                // Never more than fit into the time since the last one.
+                val room = (now - time - length) / length
+                missing = min(steps / ticks - 1, room).roundToInt().coerceAtLeast(0)
+                if (missing == 0 && steps > 0) ticks += (min(steps.toDouble(), 2 * ticks) - ticks) * 0.02
+            }
+            lost = missing * period
+            time += (length * (1 + missing)).toLong()
+            // The least delayed reports show the true time. Later ones pull only a little, to follow the clocks.
+            time += if (now < time) now - time else (now - time) / 50
+            counted += 1 + missing
+            if (counted >= 300) { measure((now - since) / 1e9 / counted); since = now; counted = 0 }
+        }
         last = now
-        // One gap is a delay, after which the rest arrives at once. Gaps in a row mean that reports are lost.
-        val lost = !first && passed > GAP && before > GAP && passed < PAUSE
-        before = if (first) 0.0 else passed
-        if (lost) { due = 0.0; return passed }
-        due += passed - interval // now how late it is
-        if (first || abs(due) > 0.15) { due = 0.0; return 0.0 }
-        val part = due * 0.05
-        due -= part
-        val covered = interval + part
-        interval = (interval + due * 0.002).coerceIn(0.004, 0.04)
-        return covered.coerceAtLeast(0.0)
+        timer = count
+    }
+
+    private fun measure(average: Double) {
+        // Close to the usual one, the difference is only the measurement's own error.
+        period = if (abs(average - 0.015) < 0.0015) 0.015 else average.coerceIn(0.005, 0.02)
     }
 
     private companion object {
-        const val GAP = 0.04
-        const val PAUSE = 0.6
+        const val PAUSE = 600_000_000L // the counter starts over after a little more than a second
     }
 }
 
@@ -355,7 +417,7 @@ class JoyConLink(private val kind: JoyCon, remote: Boolean = false) {
         Step(0x30, 0, player(kind)), Step(0x40, 0, 1), Step(0x03, 0, 0x30)) // lights, motion sensors on, full reports
     private val buttons = JoyConButtons(kind)
     private val ray = MotionRay(kind.name)
-    private val pace = ReportPace()
+    private val pace = if (kind == JoyCon.PRO) ReportPace(1 / 120.0) else ReportPace()
     private var motion = MotionCalibration.DEFAULT
     private var step = 0
     private var tries = 0
@@ -373,6 +435,9 @@ class JoyConLink(private val kind: JoyCon, remote: Boolean = false) {
         private set
     /** Whether the controller sends full reports with motion. */
     val ready get() = full && step == steps.size && failure == null
+
+    /** Whether the zero point of its sensors is known. Otherwise it is found when the controller lies still. */
+    val calibrated get() = motion !== MotionCalibration.DEFAULT
 
     private var answers = 0
     private var simple = 0
@@ -479,13 +544,15 @@ class JoyConLink(private val kind: JoyCon, remote: Boolean = false) {
 
     /** Three samples, oldest first, each with acceleration and then rotation. */
     private fun move(bytes: ByteArray, now: Long, send: (String) -> Unit) {
-        val seconds = pace.next(now) / 3
+        pace.next(u8(bytes, 1), now)
+        val seconds = pace.covered / 3
         if ((13 until REPORT).all { bytes[it].toInt() == 0 }) return // the sensors are off
         movedAt = now
         restarts = 0
         val side = if (kind == JoyCon.RIGHT) -1 else 1 // its sensor is mounted the other way up
         fun pull(at: Int, axis: Int) = le16(bytes, at + axis * 2) * motion.pullScale[axis]
         fun spin(at: Int, axis: Int) = (le16(bytes, at + 6 + axis * 2) - motion.gyroZero[axis]) * motion.gyroScale[axis]
+        ray.bridge(spin(13, 0), side * spin(13, 1), side * spin(13, 2), pace.lost)
         for (at in 13 until REPORT step 12) ray.sample(spin(at, 0), side * spin(at, 1), side * spin(at, 2),
             pull(at, 0), side * pull(at, 1), side * pull(at, 2), seconds)
         ray.line()?.let(send)
